@@ -111,3 +111,12 @@ def test_candidate_route_mile_comes_from_the_integer_position() -> None:
 
 def test_station_price_is_a_decimal() -> None:
     assert make_station(1, "3.12345678").price == Decimal("3.12345678")
+
+
+@pytest.mark.parametrize(
+    "points",
+    [[["1.5", "2"], ["3", "4"]], [[True, False], [True, True]], [[1, 2], [None, 4]]],
+)
+def test_route_points_must_be_numbers(points: list[list[object]]) -> None:
+    with pytest.raises(DegenerateRouteError):
+        Route.from_points(points)  # type: ignore[arg-type]

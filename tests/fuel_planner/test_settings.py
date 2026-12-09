@@ -238,3 +238,96 @@ def test_blank_database_url_falls_back_to_sqlite(load_settings: LoadSettings) ->
 def test_unusable_database_url_is_rejected(load_settings: LoadSettings) -> None:
     with pytest.raises(ImproperlyConfigured, match="DATABASE_URL"):
         load_settings(SECRET_KEY=STRONG_KEY, DATABASE_URL="nonsense")
+
+
+def test_upstream_limits_default_below_the_provider_quotas(load_settings: LoadSettings) -> None:
+    settings = load_settings(SECRET_KEY=STRONG_KEY)
+    assert settings["ROUTING_SNAP_RADIUS_METRES"] == 5000
+    assert settings["GEOCODE_MIN_CONFIDENCE"] == 0.6
+    assert settings["DIRECTIONS_BUDGET_PER_MINUTE"] == 35
+    assert settings["DIRECTIONS_BUDGET_PER_DAY"] == 1900
+    assert settings["GEOCODE_BUDGET_PER_MINUTE"] == 90
+    assert settings["GEOCODE_BUDGET_PER_DAY"] == 900
+
+
+def test_upstream_limits_are_env_driven(load_settings: LoadSettings) -> None:
+    settings = load_settings(
+        SECRET_KEY=STRONG_KEY,
+        ROUTING_SNAP_RADIUS_METRES="2500",
+        GEOCODE_MIN_CONFIDENCE="0.8",
+        DIRECTIONS_BUDGET_PER_MINUTE="10",
+        DIRECTIONS_BUDGET_PER_DAY="100",
+        GEOCODE_BUDGET_PER_MINUTE="5",
+        GEOCODE_BUDGET_PER_DAY="50",
+    )
+    assert settings["ROUTING_SNAP_RADIUS_METRES"] == 2500
+    assert settings["GEOCODE_MIN_CONFIDENCE"] == 0.8
+    assert settings["DIRECTIONS_BUDGET_PER_MINUTE"] == 10
+    assert settings["DIRECTIONS_BUDGET_PER_DAY"] == 100
+    assert settings["GEOCODE_BUDGET_PER_MINUTE"] == 5
+    assert settings["GEOCODE_BUDGET_PER_DAY"] == 50
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ROUTING_SNAP_RADIUS_METRES", "0"),
+        ("ROUTING_SNAP_RADIUS_METRES", "5001"),
+        ("GEOCODE_MIN_CONFIDENCE", "0"),
+        ("GEOCODE_MIN_CONFIDENCE", "1.5"),
+        ("GEOCODE_MIN_CONFIDENCE", "-0.5"),
+        ("DIRECTIONS_BUDGET_PER_MINUTE", "0"),
+        ("DIRECTIONS_BUDGET_PER_DAY", "-1"),
+        ("GEOCODE_BUDGET_PER_MINUTE", "0"),
+        ("GEOCODE_BUDGET_PER_DAY", "0"),
+    ],
+)
+def test_out_of_range_upstream_limits_are_rejected(
+    load_settings: LoadSettings, name: str, value: str
+) -> None:
+    with pytest.raises(ImproperlyConfigured, match=name):
+        load_settings(SECRET_KEY=STRONG_KEY, **{name: value})
+
+
+def test_provider_urls_lose_a_trailing_slash(load_settings: LoadSettings) -> None:
+    settings = load_settings(
+        SECRET_KEY=STRONG_KEY,
+        ORS_BASE_URL=" https://ors.example/openrouteservice/ ",
+        OSRM_BASE_URL="https://osrm.example/",
+    )
+    assert settings["ORS_BASE_URL"] == "https://ors.example/openrouteservice"
+    assert settings["OSRM_BASE_URL"] == "https://osrm.example"
+
+
+@pytest.mark.parametrize("name", ["ORS_BASE_URL", "ORS_GEOCODE_BASE_URL", "OSRM_BASE_URL"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://ors.example",
+        "ftp://ors.example",
+        "https://",
+        "ors.example/path",
+        "https://user:pass@ors.example",
+        "https://ors.example/?api_key=x",
+        "https://ors.example/#frag",
+    ],
+)
+def test_unsafe_provider_urls_are_rejected(
+    load_settings: LoadSettings, name: str, url: str
+) -> None:
+    with pytest.raises(ImproperlyConfigured, match=name):
+        load_settings(SECRET_KEY=STRONG_KEY, **{name: url})
+
+
+def test_plain_http_provider_urls_are_allowed_in_debug(load_settings: LoadSettings) -> None:
+    settings = load_settings(DEBUG="True", OSRM_BASE_URL="http://localhost:5000")
+    assert settings["OSRM_BASE_URL"] == "http://localhost:5000"
+
+
+@pytest.mark.parametrize("key", ["abc def", "abc\ndef", "abc\u201cdef", "abc\x00def"])
+def test_a_malformed_ors_key_is_rejected_without_echoing_it(
+    load_settings: LoadSettings, key: str
+) -> None:
+    with pytest.raises(ImproperlyConfigured, match="ORS_API_KEY") as raised:
+        load_settings(SECRET_KEY=STRONG_KEY, ORS_API_KEY=key)
+    assert "def" not in str(raised.value)

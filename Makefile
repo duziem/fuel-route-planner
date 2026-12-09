@@ -8,7 +8,7 @@ GEONAMES_URL := https://download.geonames.org/export/dump/US.zip
 STATES_URL := https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock load-data build-places run run-prod test perf test-all lint format typecheck clean
+.PHONY: help setup lock load-data build-places run run-prod test perf smoke test-all lint format typecheck clean
 
 help: ## List the available targets
 	@echo "Usage: make <target>"
@@ -64,6 +64,9 @@ test: ## [safe] Run the test suite with branch coverage (fails under 95%)
 
 perf: ## [safe] Run the latency budget tests without coverage
 	$(BIN)/pytest -m perf
+
+smoke: ## Live check of ORS, OSRM and the geocoder with a cross-country route (uses ORS quota)
+	DEBUG=True $(BIN)/python manage.py check_upstreams
 
 test-all: lint typecheck test perf ## [safe] Lint, import contracts, type check, tests with coverage, perf
 

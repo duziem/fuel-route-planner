@@ -93,9 +93,13 @@ class Route:
 
 def _validated_points(points: Sequence[Sequence[float]] | geo.FloatArray) -> geo.FloatArray:
     try:
-        array = np.asarray(points, dtype=np.float64)
+        raw = np.asarray(points)
     except (TypeError, ValueError) as error:
         raise DegenerateRouteError from error
+    # Only integer or float arrays: an array of numeric strings would otherwise be converted.
+    if raw.dtype.kind not in "iuf":
+        raise DegenerateRouteError
+    array = raw.astype(np.float64)
     if array.shape[1:] != (2,) or len(array) < _MIN_ROUTE_POINTS:
         raise DegenerateRouteError
     lon, lat = array[:, 0], array[:, 1]

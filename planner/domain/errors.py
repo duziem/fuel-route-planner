@@ -1,7 +1,11 @@
 """Failures the domain reports. Subclasses of DomainError map to API error codes;
 OutOfRangeError signals a caller or configuration bug."""
 
+from typing import Literal
+
 from planner.domain.constants import HUNDREDTHS_PER_MILE
+
+Endpoint = Literal["start", "finish"]
 
 
 class DomainError(Exception):
@@ -40,6 +44,37 @@ class NoFeasiblePlanError(DomainError):
     @property
     def gap_end_miles(self) -> float:
         return self.gap_end / HUNDREDTHS_PER_MILE
+
+
+class RouteNotFoundError(DomainError):
+    """No drivable route joins the two points (an island, for example)."""
+
+    def __init__(self) -> None:
+        super().__init__("No drivable route joins the start and the finish.")
+
+
+class RouteTooLongError(DomainError):
+    """The routing provider refuses routes this long."""
+
+    def __init__(self) -> None:
+        super().__init__("The route is longer than the routing provider allows.")
+
+
+class LocationNotRoutableError(DomainError):
+    """No road lies within the snapping radius of one end; `end` is None when the provider did
+    not say which."""
+
+    def __init__(self, end: Endpoint | None) -> None:
+        self.end = end
+        where = f"the {end}" if end else "one of the locations"
+        super().__init__(f"No road was found near {where}.")
+
+
+class LocationNotFoundError(DomainError):
+    """No US place matches the typed location."""
+
+    def __init__(self) -> None:
+        super().__init__("No US location matches the query.")
 
 
 class OutOfRangeError(ValueError):

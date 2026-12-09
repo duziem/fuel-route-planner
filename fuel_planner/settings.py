@@ -124,7 +124,9 @@ else:
         "counters": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
             "LOCATION": "counters",
-            "OPTIONS": {"MAX_ENTRIES": 10000},
+            # Upstream budgets create up to ~17,300 keys a day; culling drops the least recently
+            # used third, so this keeps a whole day of keys out of its reach.
+            "OPTIONS": {"MAX_ENTRIES": 30000},
         },
     }
 
@@ -224,6 +226,68 @@ if ROUTING_PROVIDER not in {"ors", "osrm"}:
     raise ImproperlyConfigured("ROUTING_PROVIDER must be 'ors' or 'osrm'.")
 # A missing key is reported by a system check so management commands that never route still run.
 ORS_API_KEY = env.str("ORS_API_KEY", default="").strip()
-ORS_BASE_URL = env.str("ORS_BASE_URL", default="https://api.heigit.org/openrouteservice")
-ORS_GEOCODE_BASE_URL = env.str("ORS_GEOCODE_BASE_URL", default="https://api.heigit.org/pelias/v1")
-OSRM_BASE_URL = env.str("OSRM_BASE_URL", default="https://router.project-osrm.org")
+# The key is sent as a header; anything but visible ASCII would break or leak through the HTTP
+# library's error messages. The message never repeats the value.
+if not all("!" <= character <= "~" for character in ORS_API_KEY):
+    raise ImproperlyConfigured("ORS_API_KEY may only contain visible ASCII characters.")
+
+
+def _provider_url(name: str, default: str) -> str:
+    """A provider base URL without a trailing slash. HTTPS is required outside DEBUG because
+    the ORS key travels in a header."""
+    url: str = env.str(name, default=default).strip().rstrip("/")
+    parts = urlsplit(url)
+    schemes = {"https", "http"} if DEBUG else {"https"}
+    if (
+        parts.scheme not in schemes
+        or not parts.hostname
+        or parts.username
+        or parts.password
+        or parts.query
+        or parts.fragment
+    ):
+        raise ImproperlyConfigured(
+            f"{name} must be an https:// URL with no credentials, query or fragment."
+        )
+    return url
+
+
+def _bounded[N: (int, float)](name: str, value: N, low: N, high: N) -> N:
+    # Written so NaN fails the check as well.
+    if not low <= value <= high:
+        raise ImproperlyConfigured(f"{name} must be between {low} and {high}.")
+    return value
+
+
+ORS_BASE_URL = _provider_url("ORS_BASE_URL", "https://api.heigit.org/openrouteservice")
+ORS_GEOCODE_BASE_URL = _provider_url("ORS_GEOCODE_BASE_URL", "https://api.heigit.org/pelias/v1")
+OSRM_BASE_URL = _provider_url("OSRM_BASE_URL", "https://router.project-osrm.org")
+
+# How far from each end the provider may look for a road (metres). 5,000 m is the largest
+# radius verified against hosted openrouteservice.
+ROUTING_SNAP_RADIUS_METRES = _bounded(
+    "ROUTING_SNAP_RADIUS_METRES", env.int("ROUTING_SNAP_RADIUS_METRES", default=5000), 1, 5000
+)
+# Fallback geocoder results below this Pelias confidence count as "not found".
+GEOCODE_MIN_CONFIDENCE = _bounded(
+    "GEOCODE_MIN_CONFIDENCE", env.float("GEOCODE_MIN_CONFIDENCE", default=0.6), 0.01, 1.0
+)
+
+# Logical external calls allowed across the whole service, kept below the ORS free plan
+# (directions 40/min and 2,000/day; geocoding is metered separately). The margin covers retries.
+_MAX_BUDGET = 1_000_000
+DIRECTIONS_BUDGET_PER_MINUTE = _bounded(
+    "DIRECTIONS_BUDGET_PER_MINUTE",
+    env.int("DIRECTIONS_BUDGET_PER_MINUTE", default=35),
+    1,
+    _MAX_BUDGET,
+)
+DIRECTIONS_BUDGET_PER_DAY = _bounded(
+    "DIRECTIONS_BUDGET_PER_DAY", env.int("DIRECTIONS_BUDGET_PER_DAY", default=1900), 1, _MAX_BUDGET
+)
+GEOCODE_BUDGET_PER_MINUTE = _bounded(
+    "GEOCODE_BUDGET_PER_MINUTE", env.int("GEOCODE_BUDGET_PER_MINUTE", default=90), 1, _MAX_BUDGET
+)
+GEOCODE_BUDGET_PER_DAY = _bounded(
+    "GEOCODE_BUDGET_PER_DAY", env.int("GEOCODE_BUDGET_PER_DAY", default=900), 1, _MAX_BUDGET
+)
