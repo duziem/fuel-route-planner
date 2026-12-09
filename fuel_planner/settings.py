@@ -1,0 +1,227 @@
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import environ
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
+from django.utils.csp import CSP
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env()
+
+# DJANGO_ENV_FILE points at another file, or disables the file when empty. Values already
+# present in the process environment win over the file.
+if "DJANGO_ENV_FILE" in env.ENVIRON:
+    _env_file = env.str("DJANGO_ENV_FILE")
+    if _env_file and not Path(_env_file).is_file():
+        raise ImproperlyConfigured(f"DJANGO_ENV_FILE points to a missing file: {_env_file}")
+else:
+    _env_file = str(BASE_DIR / ".env") if (BASE_DIR / ".env").is_file() else ""
+if _env_file:
+    environ.Env.read_env(_env_file)
+
+DEBUG = env.bool("DEBUG", default=False)
+
+SECRET_KEY = env.str("SECRET_KEY", default="").strip()
+if DEBUG and not SECRET_KEY:
+    SECRET_KEY = get_random_secret_key()
+elif not DEBUG and (
+    len(SECRET_KEY) < 50  # noqa: PLR2004 - Django's own minimum for a production key
+    or len(set(SECRET_KEY)) < 5  # noqa: PLR2004 - same rule as Django's security.W009
+    or SECRET_KEY.startswith("django-insecure-")
+):
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be set to a strong value (50+ varied characters) when DEBUG is False."
+    )
+
+ALLOWED_HOSTS = [host.strip() for host in env.list("ALLOWED_HOSTS", default=[]) if host.strip()]
+if not ALLOWED_HOSTS and not DEBUG:
+    raise ImproperlyConfigured("ALLOWED_HOSTS must be set when DEBUG is False.")
+
+INSTALLED_APPS = [
+    "whitenoise.runserver_nostatic",
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
+    "planner",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
+    # Above CommonMiddleware so error responses such as a rejected Host still get the headers.
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.common.CommonMiddleware",
+]
+
+ROOT_URLCONF = "fuel_planner.urls"
+WSGI_APPLICATION = "fuel_planner.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.template.context_processors.csp",
+            ],
+        },
+    },
+]
+
+_database_url = (
+    env.str("DATABASE_URL", default="").strip() or f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
+)
+if urlsplit(_database_url).scheme not in environ.Env.DB_SCHEMES:
+    raise ImproperlyConfigured("DATABASE_URL is not a supported database URL.")
+DATABASES = {"default": environ.Env.db_url_config(_database_url)}
+
+# Counters get their own store so culling or clearing plan entries never touches a quota counter.
+# On Redis both databases still share one memory limit; see .env.example for the eviction policy.
+REDIS_URL = env.str("REDIS_URL", default="").strip()
+if REDIS_URL:
+    _redis = urlsplit(REDIS_URL)
+    _db = _redis.path.strip("/") or "0"
+    # redis-py lets a ?db= parameter override the path, which would merge the two databases.
+    if (
+        _redis.scheme not in {"redis", "rediss"}
+        or not (_db.isascii() and _db.isdigit())
+        or "db" in parse_qs(_redis.query)
+    ):
+        raise ImproperlyConfigured("REDIS_URL must look like redis[s]://host:port/<db number>.")
+    _redis_options = {
+        "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
+        "SOCKET_CONNECT_TIMEOUT": 2,
+        "SOCKET_TIMEOUT": 2,
+    }
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": _redis._replace(path=f"/{_db}", fragment="").geturl(),
+            "OPTIONS": _redis_options,
+        },
+        "counters": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": _redis._replace(path=f"/{int(_db) + 1}", fragment="").geturl(),
+            "OPTIONS": _redis_options,
+        },
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "plans",
+            "OPTIONS": {"MAX_ENTRIES": 1000},
+        },
+        "counters": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "counters",
+            "OPTIONS": {"MAX_ENTRIES": 10000},
+        },
+    }
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = False
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# No cookies or sessions are used and clients authenticate with a header, so CSRF does not apply.
+SILENCED_SYSTEM_CHECKS = ["security.W003"]
+
+# Security
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
+# Load balancers usually probe over plain HTTP and treat a redirect as unhealthy.
+SECURE_REDIRECT_EXEMPT = [r"^healthz$"]
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env.bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=False)
+SECURE_HSTS_PRELOAD = env.bool("SECURE_HSTS_PRELOAD", default=False)
+# Only enable behind a proxy that overwrites X-Forwarded-Proto; otherwise clients can spoof it.
+SECURE_PROXY_SSL_HEADER = (
+    ("HTTP_X_FORWARDED_PROTO", "https")
+    if env.bool("USE_X_FORWARDED_PROTO", default=False)
+    else None
+)
+SECURE_CSP = {
+    "default-src": [CSP.NONE],
+    "frame-ancestors": [CSP.NONE],
+}
+
+NUM_PROXIES = env.int("NUM_PROXIES", default=0)
+if NUM_PROXIES < 0:
+    raise ImproperlyConfigured("NUM_PROXIES must be 0 or a positive number of proxies.")
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": [],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_CONTENT_NEGOTIATION_CLASS": "planner.api.negotiation.FallbackNegotiation",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "UNAUTHENTICATED_USER": None,
+    "UNAUTHENTICATED_TOKEN": None,
+    "DEFAULT_METADATA_CLASS": None,
+    "NUM_PROXIES": NUM_PROXIES,
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Fuel Route Planner API",
+    "DESCRIPTION": "Cost-optimal fuel stops along a driving route within the USA.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVE_AUTHENTICATION": [],
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "SWAGGER_UI_SETTINGS": {"deepLinking": True, "validatorUrl": None},
+}
+
+LOG_LEVEL = env.str("LOG_LEVEL", default="INFO").upper()
+if LOG_LEVEL not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+    raise ImproperlyConfigured("LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR or CRITICAL.")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "keyvalue": {
+            "format": "time=%(asctime)s level=%(levelname)s logger=%(name)s %(message)s",
+            "datefmt": "%Y-%m-%dT%H:%M:%S%z",
+        },
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "keyvalue"},
+        "null": {"class": "logging.NullHandler"},
+    },
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        # Scanners send arbitrary Host headers; the 400 is already in the access log.
+        "django.security.DisallowedHost": {"handlers": ["null"], "propagate": False},
+    },
+}
+
+# Routing and geocoding providers
+ROUTING_PROVIDER = env.str("ROUTING_PROVIDER", default="ors").strip().lower()
+if ROUTING_PROVIDER not in {"ors", "osrm"}:
+    raise ImproperlyConfigured("ROUTING_PROVIDER must be 'ors' or 'osrm'.")
+# A missing key is reported by a system check so management commands that never route still run.
+ORS_API_KEY = env.str("ORS_API_KEY", default="").strip()
+ORS_BASE_URL = env.str("ORS_BASE_URL", default="https://api.heigit.org/openrouteservice")
+ORS_GEOCODE_BASE_URL = env.str("ORS_GEOCODE_BASE_URL", default="https://api.heigit.org/pelias/v1")
+OSRM_BASE_URL = env.str("OSRM_BASE_URL", default="https://router.project-osrm.org")

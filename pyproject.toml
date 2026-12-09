@@ -1,0 +1,153 @@
+[project]
+name = "fuel-route-planner"
+version = "0.1.0"
+description = "Django API returning cost-optimal fuel stops along a US driving route."
+requires-python = ">=3.14"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "S", "DJ", "SIM", "RET", "PL", "T20", "ERA", "C90", "N",
+    "PT", "DTZ", "BLE", "TRY", "PERF", "RUF",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert with bare asserts, compare against literal values and use dummy secrets.
+"tests/**" = ["S101", "PLR2004", "S105", "S106"]
+# Settings fail fast with a message naming the variable to fix.
+"fuel_planner/settings.py" = ["TRY003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["fuel_planner", "planner", "tests"]
+
+[tool.importlinter]
+root_packages = ["planner", "fuel_planner"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain is pure: no frameworks, network or database libraries, or other layers"
+type = "forbidden"
+source_modules = ["planner.domain"]
+forbidden_modules = [
+    "django",
+    "rest_framework",
+    "requests",
+    "environ",
+    "django_redis",
+    "redis",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
+    "whitenoise",
+    "gunicorn",
+    "urllib3",
+    "fuel_planner",
+    "socket",
+    "ssl",
+    "http",
+    "urllib",
+    "sqlite3",
+    "subprocess",
+    "planner.application",
+    "planner.infrastructure",
+    "planner.api",
+    "planner.composition",
+    "planner.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "Application depends only on the domain"
+type = "forbidden"
+source_modules = ["planner.application"]
+forbidden_modules = [
+    "django",
+    "rest_framework",
+    "requests",
+    "environ",
+    "django_redis",
+    "redis",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
+    "whitenoise",
+    "gunicorn",
+    "urllib3",
+    "fuel_planner",
+    "socket",
+    "ssl",
+    "http",
+    "urllib",
+    "sqlite3",
+    "subprocess",
+    "planner.infrastructure",
+    "planner.api",
+    "planner.composition",
+    "planner.models",
+]
+
+[[tool.importlinter.contracts]]
+name = "API reaches infrastructure only through the composition root"
+type = "forbidden"
+source_modules = ["planner.api"]
+forbidden_modules = ["planner.infrastructure"]
+ignore_imports = ["planner.composition -> planner.infrastructure.**"]
+# The composition root gains its infrastructure imports when the use case is wired up.
+unmatched_ignore_imports_alerting = "warn"
+
+[[tool.importlinter.contracts]]
+name = "Infrastructure never depends on the API or the composition root"
+type = "forbidden"
+source_modules = ["planner.infrastructure"]
+forbidden_modules = ["planner.api", "planner.composition"]
+
+[tool.mypy]
+python_version = "3.14"
+files = ["fuel_planner", "planner", "tests", "manage.py", "gunicorn.conf.py"]
+plugins = ["mypy_django_plugin.main", "mypy_drf_plugin.main"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+strict_equality = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+warn_return_any = true
+
+[[tool.mypy.overrides]]
+module = ["planner.domain.*", "planner.application.*"]
+disallow_any_generics = true
+extra_checks = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_subclassing_any = true
+no_implicit_reexport = true
+
+[[tool.mypy.overrides]]
+module = ["environ"]
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "tests.settings"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# --ds beats an exported DJANGO_SETTINGS_MODULE, so tests never load the real .env.
+addopts = ["--ds=tests.settings", "--strict-markers", "--strict-config", "-ra", "-m", "not perf"]
+markers = ["perf: latency budget tests, run separately without coverage"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["fuel_planner", "planner"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:"]

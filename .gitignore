@@ -1,8 +1,10 @@
 .env
+.env.*
+!.env.example
 .venv/
 __pycache__/
 *.pyc
-db.sqlite3
+db.sqlite3*
 staticfiles/
 .coverage
 htmlcov/
@@ -10,3 +12,4 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 .hypothesis/
+.venv-lock/
