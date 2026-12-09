@@ -13,3 +13,4 @@ htmlcov/
 .ruff_cache/
 .hypothesis/
 .venv-lock/
+.DS_Store

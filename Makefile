@@ -3,7 +3,7 @@ VENV := .venv
 BIN := $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lock run run-prod test test-all lint format typecheck clean
+.PHONY: help setup lock run run-prod test perf test-all lint format typecheck clean
 
 help: ## List the available targets
 	@echo "Usage: make <target>"
@@ -40,7 +40,10 @@ run-prod: ## Collect static files and serve with gunicorn (needs SECRET_KEY and 
 test: ## [safe] Run the test suite with branch coverage (fails under 95%)
 	$(BIN)/pytest --cov
 
-test-all: lint typecheck test ## [safe] Lint, import contracts, type check and tests with coverage
+perf: ## [safe] Run the latency budget tests without coverage
+	$(BIN)/pytest -m perf
+
+test-all: lint typecheck test perf ## [safe] Lint, import contracts, type check, tests with coverage, perf
 
 lint: ## [safe] Ruff lint and format check, then the import-layer contracts
 	$(BIN)/ruff check .
