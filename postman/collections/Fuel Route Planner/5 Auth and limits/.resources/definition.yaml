@@ -1,0 +1,5 @@
+$kind: collection
+name: '5 Auth and limits'
+description: |-
+  Each group needs its own server settings. Auth: start the server with API_KEYS set to a key of 16+ characters and put that key in api_key. Throttled: also set ROUTE_PLAN_THROTTLE_RATE=1/min, send Valid key, then Throttled (429 with Retry-After). Upstream budget spent: set DIRECTIONS_BUDGET_PER_MINUTE=1, send any uncached route, then this request (503 with Retry-After). Routing provider unreachable: set DEBUG=True and OSRM_BASE_URL=http://127.0.0.1:9 (502 after one retry). Example: DJANGO_ENV_FILE= DEBUG=True ROUTING_PROVIDER=osrm API_KEYS=<key> .venv/bin/python manage.py runserver 8001
+order: 5000

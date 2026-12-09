@@ -1,0 +1,5 @@
+$kind: collection
+name: '1 Health and docs'
+description: |-
+  Readiness probe, OpenAPI schema and Swagger UI.
+order: 1000

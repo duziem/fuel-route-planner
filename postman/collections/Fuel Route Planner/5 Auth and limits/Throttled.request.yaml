@@ -1,0 +1,19 @@
+$kind: http-request
+description: |-
+  Run with the Collection Runner (or repeat) more times than ROUTE_PLAN_THROTTLE_RATE allows in a minute (after Valid key with a rate of 1/min, for example): expects 429 rate_limited with
+  Retry-After.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Dallas, TX&finish=Fort Worth, TX'
+order: 6000
+queryParams:
+  - key: start
+    value: 'Dallas, TX'
+  - key: finish
+    value: 'Fort Worth, TX'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 429', () => pm.response.to.have.status(429));
+      pm.test('error code is rate_limited', () => pm.expect(pm.response.json().error.code).to.eql('rate_limited'));
+      pm.test('has Retry-After', () => pm.expect(pm.response.headers.get('Retry-After')).to.exist);

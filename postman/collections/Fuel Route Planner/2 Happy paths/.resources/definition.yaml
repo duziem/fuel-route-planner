@@ -1,0 +1,5 @@
+$kind: collection
+name: '2 Happy paths'
+description: |-
+  Default server (make run with ROUTING_PROVIDER=osrm).
+order: 2000

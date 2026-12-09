@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  Ends under 0.1 mi apart; no routing call.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Chicago, IL&finish=chicago,  il'
+order: 7000
+queryParams:
+  - key: start
+    value: 'Chicago, IL'
+  - key: finish
+    value: 'chicago,  il'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 422', () => pm.response.to.have.status(422));
+      pm.test('error code is same_location', () => pm.expect(pm.response.json().error.code).to.eql('same_location'));

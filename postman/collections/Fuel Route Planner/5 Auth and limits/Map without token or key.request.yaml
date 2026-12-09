@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  401 HTML page when API_KEYS is set.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/map/?start=Dallas, TX&finish=Fort Worth, TX'
+order: 5000
+queryParams:
+  - key: start
+    value: 'Dallas, TX'
+  - key: finish
+    value: 'Fort Worth, TX'
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 401', () => pm.response.to.have.status(401));

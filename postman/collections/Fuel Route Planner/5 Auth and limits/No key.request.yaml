@@ -1,0 +1,20 @@
+$kind: http-request
+description: |-
+  401 when API_KEYS is set; 200 on an open server.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Dallas, TX&finish=Fort Worth, TX'
+order: 1000
+queryParams:
+  - key: start
+    value: 'Dallas, TX'
+  - key: finish
+    value: 'Fort Worth, TX'
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 401', () => pm.response.to.have.status(401));
+      pm.test('error code is unauthorized', () => pm.expect(pm.response.json().error.code).to.eql('unauthorized'));
+      pm.test('names the scheme', () => pm.expect(pm.response.headers.get('WWW-Authenticate')).to.eql('ApiKey'));

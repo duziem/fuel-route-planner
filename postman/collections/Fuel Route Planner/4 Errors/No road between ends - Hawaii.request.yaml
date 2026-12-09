@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  Different islands. One routing call.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Honolulu, HI&finish=Hilo, HI'
+order: 9000
+queryParams:
+  - key: start
+    value: 'Honolulu, HI'
+  - key: finish
+    value: 'Hilo, HI'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 422', () => pm.response.to.have.status(422));
+      pm.test('error code is route_not_found', () => pm.expect(pm.response.json().error.code).to.eql('route_not_found'));

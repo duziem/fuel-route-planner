@@ -1,0 +1,13 @@
+$kind: http-request
+description: |-
+  The OpenAPI 3 schema (YAML).
+method: GET
+url: '{{base_url}}/api/schema/'
+order: 2000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));

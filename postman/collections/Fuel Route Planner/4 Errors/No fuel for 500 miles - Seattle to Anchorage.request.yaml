@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  The route crosses Canada, whose stations are out of scope. details has the gap.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Seattle, WA&finish=Anchorage, AK'
+order: 10000
+queryParams:
+  - key: start
+    value: 'Seattle, WA'
+  - key: finish
+    value: 'Anchorage, AK'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 422', () => pm.response.to.have.status(422));
+      pm.test('error code is no_feasible_fuel_plan', () => pm.expect(pm.response.json().error.code).to.eql('no_feasible_fuel_plan'));

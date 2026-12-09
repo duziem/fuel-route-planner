@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Coordinates, latitude first.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=41.8781,-87.6298&finish=39.7392,-104.9903'
+order: 3000
+queryParams:
+  - key: start
+    value: '41.8781,-87.6298'
+  - key: finish
+    value: '39.7392,-104.9903'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('fuel cost is a decimal string', () => pm.expect(body.summary.total_fuel_cost).to.match(/^\d+\.\d{2}$/));
+      pm.test('stop count matches the list', () => pm.expect(body.summary.stops).to.eql(body.fuel_stops.length));
+      pm.test('stop cost is named', () => pm.expect(body.summary.assumptions.stop_cost_for_planning).to.eql('20.00'));
+      pm.test('resolved as coordinates', () => pm.expect(body.start.resolved_by).to.eql('coordinates'));

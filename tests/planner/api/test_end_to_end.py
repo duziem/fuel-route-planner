@@ -132,7 +132,8 @@ def assert_reconciles(body: dict[str, Any]) -> None:
 
 
 # With the $20 planning cost of a stop, the recorded routes stop as few times as their stations
-# allow (4 and 5) or close to it, instead of 10, 11 and 18 times for a few dollars of fuel.
+# allow (4 and 5) or close to it; minimising fuel alone would stop 10, 11 and 18 times to save a
+# few dollars.
 @pytest.mark.parametrize(
     ("start", "finish", "stops"),
     [

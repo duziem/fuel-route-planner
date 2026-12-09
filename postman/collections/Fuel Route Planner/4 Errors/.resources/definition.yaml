@@ -1,0 +1,5 @@
+$kind: collection
+name: '4 Errors'
+description: |-
+  Each request expects one status and error.code, checked by its tests. Errors share one envelope: {"error": {"code", "message", "details"}}.
+order: 4000

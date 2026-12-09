@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  With OSRM_BASE_URL=http://127.0.0.1:9 (DEBUG on): 502 upstream_error after one retry.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Austin, TX&finish=Waco, TX'
+order: 8000
+queryParams:
+  - key: start
+    value: 'Austin, TX'
+  - key: finish
+    value: 'Waco, TX'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 502', () => pm.response.to.have.status(502));
+      pm.test('error code is upstream_error', () => pm.expect(pm.response.json().error.code).to.eql('upstream_error'));

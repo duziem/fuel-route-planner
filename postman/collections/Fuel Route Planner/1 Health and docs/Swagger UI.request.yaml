@@ -1,0 +1,13 @@
+$kind: http-request
+description: |-
+  Interactive API docs.
+method: GET
+url: '{{base_url}}/api/docs/'
+order: 3000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));

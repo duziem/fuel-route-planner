@@ -9,7 +9,7 @@ from planner.application.errors import (
 
 
 def test_upstream_errors_name_the_service_only() -> None:
-    assert str(UpstreamError("osrm")) == "The osrm service returned an unusable answer."
+    assert str(UpstreamError("osrm")) == "The osrm service failed or returned an unusable answer."
     assert str(UpstreamTimeoutError("osrm")) == "The osrm service did not answer in time."
     assert str(UpstreamUnavailableError("osrm")) == "The osrm service is not available right now."
 

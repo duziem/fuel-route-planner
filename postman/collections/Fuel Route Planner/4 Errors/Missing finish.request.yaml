@@ -1,0 +1,15 @@
+$kind: http-request
+description: |-
+  Expect 400 invalid_request.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Chicago, IL'
+order: 4000
+queryParams:
+  - key: start
+    value: 'Chicago, IL'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 400', () => pm.response.to.have.status(400));
+      pm.test('error code is invalid_request', () => pm.expect(pm.response.json().error.code).to.eql('invalid_request'));

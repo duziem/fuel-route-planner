@@ -1,0 +1,18 @@
+$kind: http-request
+description: |-
+  With DIRECTIONS_BUDGET_PER_MINUTE=1, a second uncached route in the same minute: 503 upstream_unavailable with Retry-After.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Houston, TX&finish=Galveston, TX'
+order: 7000
+queryParams:
+  - key: start
+    value: 'Houston, TX'
+  - key: finish
+    value: 'Galveston, TX'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 503', () => pm.response.to.have.status(503));
+      pm.test('error code is upstream_unavailable', () => pm.expect(pm.response.json().error.code).to.eql('upstream_unavailable'));
+      pm.test('has Retry-After', () => pm.expect(pm.response.headers.get('Retry-After')).to.exist);

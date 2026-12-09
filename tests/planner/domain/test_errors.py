@@ -36,7 +36,10 @@ def test_location_errors_name_their_end() -> None:
     assert LocationNotFoundError("finish").end == "finish"
     outside = LocationOutsideUsaError("start")
     assert outside.end == "start"
-    assert "outside the 50 US states and DC" in str(outside)
+    assert str(outside) == (
+        "The start is outside the 50 US states and DC. Points on the Great Lakes, bays or "
+        "coastal water count as outside."
+    )
 
 
 def test_ends_too_close_is_a_same_location_failure() -> None:

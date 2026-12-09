@@ -1,0 +1,13 @@
+$kind: http-request
+description: |-
+  The signed token in map.url stands in for the key.
+method: GET
+url: '{{map_url}}'
+order: 4000
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));

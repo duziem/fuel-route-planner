@@ -162,7 +162,8 @@ class MetaSerializer(serializers.Serializer[dict[str, Any]]):
     routing_profile = serializers.CharField()
     avoid = serializers.ListField(child=serializers.CharField())
     external_calls = serializers.IntegerField(
-        help_text="Routing and geocoding calls this request made (0 on a cache hit)."
+        help_text="Routing and geocoding calls this request made: 0 when the plan came from the "
+        "cache and no location needed a geocode."
     )
     cache = serializers.ChoiceField(choices=["hit", "miss"])
     computed_in_ms = serializers.IntegerField()

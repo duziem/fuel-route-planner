@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Text the place list cannot resolve goes to the fallback geocoder. Needs ORS_API_KEY; without it the answer is 422 unsupported_location_format.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Empire State Building, New York, NY&finish=Philadelphia, PA'
+order: 5000
+queryParams:
+  - key: start
+    value: 'Empire State Building, New York, NY'
+  - key: finish
+    value: 'Philadelphia, PA'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('fuel cost is a decimal string', () => pm.expect(body.summary.total_fuel_cost).to.match(/^\d+\.\d{2}$/));
+      pm.test('stop count matches the list', () => pm.expect(body.summary.stops).to.eql(body.fuel_stops.length));
+      pm.test('stop cost is named', () => pm.expect(body.summary.assumptions.stop_cost_for_planning).to.eql('20.00'));
+      pm.test('resolved by the geocoder', () => pm.expect(body.start.resolved_by).to.eql('geocoder'));

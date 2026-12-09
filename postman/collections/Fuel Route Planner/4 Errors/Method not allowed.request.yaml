@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  Only GET is served.
+method: POST
+url: '{{base_url}}/api/v1/route-plan/?start=Chicago, IL&finish=Dallas, TX'
+order: 11000
+queryParams:
+  - key: start
+    value: 'Chicago, IL'
+  - key: finish
+    value: 'Dallas, TX'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 405', () => pm.response.to.have.status(405));
+      pm.test('error code is method_not_allowed', () => pm.expect(pm.response.json().error.code).to.eql('method_not_allowed'));

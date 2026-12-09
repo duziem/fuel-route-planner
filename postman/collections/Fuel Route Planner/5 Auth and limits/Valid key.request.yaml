@@ -1,0 +1,21 @@
+$kind: http-request
+description: |-
+  Uses the collection's api_key. Stores map.url (with its token).
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Dallas, TX&finish=Fort Worth, TX'
+order: 3000
+queryParams:
+  - key: start
+    value: 'Dallas, TX'
+  - key: finish
+    value: 'Fort Worth, TX'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('fuel cost is a decimal string', () => pm.expect(body.summary.total_fuel_cost).to.match(/^\d+\.\d{2}$/));
+      pm.test('stop count matches the list', () => pm.expect(body.summary.stops).to.eql(body.fuel_stops.length));
+      pm.test('stop cost is named', () => pm.expect(body.summary.assumptions.stop_cost_for_planning).to.eql('20.00'));
+      pm.collectionVariables.set('map_url', body.map.url);

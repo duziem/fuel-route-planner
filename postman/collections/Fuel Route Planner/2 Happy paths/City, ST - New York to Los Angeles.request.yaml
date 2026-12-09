@@ -1,0 +1,23 @@
+$kind: http-request
+description: |-
+  Long multi-stop trip resolved offline. First call: meta.cache miss, one routing call. Stores map.url in the map_url variable.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=New York, NY&finish=Los Angeles, CA'
+order: 1000
+queryParams:
+  - key: start
+    value: 'New York, NY'
+  - key: finish
+    value: 'Los Angeles, CA'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 200', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.test('fuel cost is a decimal string', () => pm.expect(body.summary.total_fuel_cost).to.match(/^\d+\.\d{2}$/));
+      pm.test('stop count matches the list', () => pm.expect(body.summary.stops).to.eql(body.fuel_stops.length));
+      pm.test('stop cost is named', () => pm.expect(body.summary.assumptions.stop_cost_for_planning).to.eql('20.00'));
+      pm.test('several stops', () => pm.expect(body.summary.stops).to.be.above(3));
+      pm.test('resolved offline', () => pm.expect(body.start.resolved_by).to.eql('gazetteer'));
+      pm.collectionVariables.set('map_url', body.map.url);

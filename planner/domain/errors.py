@@ -93,8 +93,8 @@ class LocationOutsideUsaError(DomainError):
     def __init__(self, end: Endpoint) -> None:
         self.end = end
         super().__init__(
-            f"The {end} is outside the 50 US states and DC. Points on lakes, bays or coastal "
-            "water count as outside."
+            f"The {end} is outside the 50 US states and DC. Points on the Great Lakes, bays or "
+            "coastal water count as outside."
         )
 
 

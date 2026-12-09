@@ -1,0 +1,23 @@
+$kind: collection
+name: 'Fuel Route Planner'
+description: |-
+  Requests and assertions for the fuel route planner API. Folders 1-4 run against the default server (make load-data, then make run); folder 5 needs the server settings in its description. Run "City, ST - New York to Los Angeles" before the map request: it stores map_url.
+variables:
+  - key: base_url
+    value: 'http://127.0.0.1:8000'
+    description: Where the server listens (make run).
+  - key: api_key
+    value: ''
+    description: One of API_KEYS when keys are enabled; leave empty for an open server.
+  - key: map_url
+    value: ''
+    description: Set from map.url by the New York to Los Angeles and Valid key requests.
+auth:
+  type: apikey
+  credentials:
+    - key: key
+      value: X-API-Key
+    - key: value
+      value: '{{api_key}}'
+    - key: in
+      value: header

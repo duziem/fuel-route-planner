@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  Expect 422 location_outside_usa.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=19.4326,-99.1332&finish=Dallas, TX'
+order: 2000
+queryParams:
+  - key: start
+    value: '19.4326,-99.1332'
+  - key: finish
+    value: 'Dallas, TX'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 422', () => pm.response.to.have.status(422));
+      pm.test('error code is location_outside_usa', () => pm.expect(pm.response.json().error.code).to.eql('location_outside_usa'));

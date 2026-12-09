@@ -1,0 +1,5 @@
+$kind: collection
+name: '3 Map'
+description: |-
+  The HTML map. Run the New York to Los Angeles request first.
+order: 3000

@@ -1,0 +1,17 @@
+$kind: http-request
+description: |-
+  Refused before any lookup.
+method: GET
+url: '{{base_url}}/api/v1/route-plan/?start=Toronto, ON&finish=Chicago, IL'
+order: 1000
+queryParams:
+  - key: start
+    value: 'Toronto, ON'
+  - key: finish
+    value: 'Chicago, IL'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('status is 422', () => pm.response.to.have.status(422));
+      pm.test('error code is location_outside_usa', () => pm.expect(pm.response.json().error.code).to.eql('location_outside_usa'));
