@@ -131,19 +131,23 @@ def assert_reconciles(body: dict[str, Any]) -> None:
     assert abs(length - body["route"]["distance_miles"]) < 0.1
 
 
+# With the $20 planning cost of a stop, the recorded routes stop as few times as their stations
+# allow (4 and 5) or close to it, instead of 10, 11 and 18 times for a few dollars of fuel.
 @pytest.mark.parametrize(
-    ("start", "finish", "min_stops"),
+    ("start", "finish", "stops"),
     [
         ("Chicago, IL", "Los Angeles, CA", 4),
         ("New York, NY", "Los Angeles, CA", 5),
-        ("Miami, FL", "Seattle, WA", 6),
+        ("Miami, FL", "Seattle, WA", 7),
     ],
 )
 def test_cross_country_plans_reconcile(
-    client: Client, recorded: RecordedRoutes, start: str, finish: str, min_stops: int
+    client: Client, recorded: RecordedRoutes, start: str, finish: str, stops: int
 ) -> None:
     body = plan(client, start, finish)
-    assert len(body["fuel_stops"]) >= min_stops
+    assert len(body["fuel_stops"]) == stops
+    assert all(Decimal(stop["gallons"]) >= 1 for stop in body["fuel_stops"])
+    assert body["summary"]["assumptions"]["stop_cost_for_planning"] == "20.00"
     assert_reconciles(body)
     assert body["meta"]["external_calls"] == 1
     assert {stop["state"] for stop in body["fuel_stops"]} <= US_STATE_CODES

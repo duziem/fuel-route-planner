@@ -143,3 +143,10 @@ def test_route_errors_from_a_cached_plan_match_the_schema(
         response = client.get(URL, QUERY)
         assert response.status_code == 422
         validate(response.json(), components, "Error")
+
+
+def test_the_planning_stop_cost_is_documented_as_outside_the_fuel_cost(client: Client) -> None:
+    schema = yaml.safe_load(client.get("/api/schema/").content)
+    assumptions = schema["components"]["schemas"]["Assumptions"]["properties"]
+    description = assumptions["stop_cost_for_planning"]["description"]
+    assert "not part of total_fuel_cost" in description

@@ -60,6 +60,7 @@ ROUTE_PLAN_EXAMPLE = {
             "station_location_precision": "city_centroid",
             "detours_to_stations_modelled": False,
             "station_countries": ["US"],
+            "stop_cost_for_planning": "20.00",
         },
     },
     "map": {

@@ -3,6 +3,7 @@ from decimal import Decimal
 
 import pytest
 
+from planner.application import plan_route
 from planner.application.deadline import Deadline
 from planner.application.errors import (
     ServiceNotReadyError,
@@ -159,6 +160,12 @@ def test_the_settings_fingerprint_covers_every_setting() -> None:
     fingerprints = {base.fingerprint, *(variant.fingerprint for variant in variants)}
     assert len(fingerprints) == 4
     assert base.fingerprint == PlanSettings(corridor_miles=5.0).fingerprint
+
+
+def test_the_settings_fingerprint_covers_the_stop_cost(monkeypatch: pytest.MonkeyPatch) -> None:
+    before = PlanSettings(corridor_miles=5).fingerprint
+    monkeypatch.setattr(plan_route, "STOP_COST", Decimal("25.00"))
+    assert PlanSettings(corridor_miles=5).fingerprint != before
 
 
 @pytest.mark.parametrize(

@@ -3,18 +3,17 @@
 from collections.abc import Sequence
 from decimal import ROUND_HALF_UP, Decimal
 
-from planner.domain.constants import HUNDREDTHS_PER_MILE, MILES_PER_GALLON, TANK_CAPACITY
+from planner.domain.constants import HUNDREDTHS_PER_GALLON, TANK_CAPACITY
 from planner.domain.models import FuelPlan, FuelStop
 from planner.domain.optimizer import Purchase
 
-_HUNDREDTHS_PER_GALLON = HUNDREDTHS_PER_MILE * MILES_PER_GALLON
 _GALLON_PRECISION = Decimal("0.001")
 _CENT = Decimal("0.01")
 
 
 def gallons_for(range_hundredths: int) -> Decimal:
     """Gallons that cover `range_hundredths` of a mile; exact at three decimals."""
-    return (Decimal(range_hundredths) / _HUNDREDTHS_PER_GALLON).quantize(_GALLON_PRECISION)
+    return (Decimal(range_hundredths) / HUNDREDTHS_PER_GALLON).quantize(_GALLON_PRECISION)
 
 
 def cost_for(gallons: Decimal, price: Decimal) -> Decimal:

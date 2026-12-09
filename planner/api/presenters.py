@@ -4,7 +4,7 @@ from typing import Any
 
 from planner.application.locations import ResolvedLocation
 from planner.application.plan_route import PlanResult
-from planner.domain.constants import MAX_RANGE_MILES, MILES_PER_GALLON
+from planner.domain.constants import MAX_RANGE_MILES, MILES_PER_GALLON, STOP_COST
 from planner.domain.models import FuelStop
 from planner.domain.money import format_price
 
@@ -41,6 +41,7 @@ def plan_body(result: PlanResult) -> dict[str, Any]:
                 "station_location_precision": "city_centroid",
                 "detours_to_stations_modelled": False,
                 "station_countries": ["US"],
+                "stop_cost_for_planning": str(STOP_COST),
             },
         },
         "geojson": _geojson(result, stops),

@@ -19,6 +19,7 @@ from planner.application.ports import (
     StationIndexSource,
     UpstreamBudget,
 )
+from planner.domain.constants import STOP_COST
 from planner.domain.corridor import (
     DEFAULT_STEP_MILES,
     MAX_CORRIDOR_MILES,
@@ -40,7 +41,7 @@ from planner.domain.optimizer import plan_purchases
 logger = logging.getLogger(__name__)
 
 # Bump whenever the computation changes, so plans cached by older code become misses.
-PLAN_CODE_VERSION = 1
+PLAN_CODE_VERSION = 2
 SAME_LOCATION_MILES = 0.1
 DEFAULT_SIMPLIFY_TOLERANCE_DEGREES = 0.0005  # ~50 m: invisible on the map, a fraction of the points
 _FINGERPRINT_LENGTH = 16
@@ -80,6 +81,7 @@ class PlanSettings:
         """Identifies everything besides the key's other fields that a computed plan depends on."""
         fields = [
             PLAN_CODE_VERSION,
+            str(STOP_COST),
             float(self.corridor_miles),
             float(self.step_miles),
             float(self.simplify_tolerance_degrees),

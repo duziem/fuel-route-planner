@@ -85,10 +85,18 @@ class AssumptionsSerializer(serializers.Serializer[dict[str, Any]]):
     station_location_precision = serializers.ChoiceField(choices=["city_centroid"])
     detours_to_stations_modelled = serializers.BooleanField()
     station_countries = serializers.ListField(child=serializers.CharField())
+    stop_cost_for_planning = serializers.CharField(
+        help_text=(
+            "Decimal string in USD. Charged per stop only to choose the plan, so a stop is "
+            "added only when it saves more fuel money than this; not part of total_fuel_cost."
+        )
+    )
 
 
 class SummarySerializer(serializers.Serializer[dict[str, Any]]):
-    total_fuel_cost = serializers.CharField(help_text="Sum of the stop costs, USD.")
+    total_fuel_cost = serializers.CharField(
+        help_text="Sum of the fuel stops' costs, USD; excludes stop_cost_for_planning."
+    )
     total_gallons_purchased = serializers.CharField()
     total_gallons_consumed = serializers.CharField(help_text="Route miles / 10 mpg.")
     starting_fuel_gallons = serializers.CharField(help_text="A full 50-gallon tank.")

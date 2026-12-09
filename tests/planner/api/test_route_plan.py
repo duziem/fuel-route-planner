@@ -80,6 +80,7 @@ def test_a_plan_with_one_hand_checked_purchase(client: Client, planner: Planner)
             "station_location_precision": "city_centroid",
             "detours_to_stations_modelled": False,
             "station_countries": ["US"],
+            "stop_cost_for_planning": "20.00",
         },
     }
     meta = body["meta"]
