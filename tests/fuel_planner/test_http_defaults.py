@@ -1,6 +1,9 @@
 import pytest
 from django.test import Client
 
+# The health endpoint these tests probe reads the station table.
+pytestmark = pytest.mark.django_db
+
 
 def test_json_responses_carry_the_restrictive_security_headers(client: Client) -> None:
     response = client.get("/healthz")

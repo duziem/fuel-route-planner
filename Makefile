@@ -2,13 +2,18 @@ PYTHON ?= python3.14
 VENV := .venv
 BIN := $(VENV)/bin
 
+# Public sources of the committed place list and US outline (see scripts/build_places.py).
+GAZETTEER_URL := https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/2025_Gaz_place_national.zip
+GEONAMES_URL := https://download.geonames.org/export/dump/US.zip
+STATES_URL := https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip
+
 .DEFAULT_GOAL := help
-.PHONY: help setup lock run run-prod test perf test-all lint format typecheck clean
+.PHONY: help setup lock load-data build-places run run-prod test perf test-all lint format typecheck clean
 
 help: ## List the available targets
 	@echo "Usage: make <target>"
 	@echo
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-13s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo
 	@echo "Targets marked [safe] only set up the local environment, start the dev server"
 	@echo "or run tests and lint. The others modify files or serve production traffic."
@@ -29,6 +34,23 @@ lock: ## Re-resolve requirements*.txt and rewrite the lock files
 	mv $(VENV)-lock/runtime.lock requirements.lock
 	mv $(VENV)-lock/dev.lock requirements-dev.lock
 	rm -rf $(VENV)-lock
+
+load-data: ## [safe] Apply migrations and load the reference data; fails on any bad or unlocated row
+	DEBUG=True $(BIN)/python manage.py migrate --noinput
+	DEBUG=True $(BIN)/python manage.py load_reference_data --strict
+
+build-places: ## Download the public sources and regenerate data/us_places.csv and us_boundary.geojson
+	@raw=$$(mktemp -d) && trap 'rm -rf "$$raw"' EXIT && \
+	mkdir "$$raw/gazetteer" "$$raw/geonames" "$$raw/states" && \
+	curl -fsSL -o "$$raw/gazetteer/places.zip" $(GAZETTEER_URL) && \
+	curl -fsSL -o "$$raw/geonames/US.zip" $(GEONAMES_URL) && \
+	curl -fsSL -o "$$raw/states/states.zip" $(STATES_URL) && \
+	$(BIN)/python -I scripts/build_places.py \
+		--gazetteer-zip "$$raw/gazetteer/places.zip" \
+		--geonames-zip "$$raw/geonames/US.zip" \
+		--states-zip "$$raw/states/states.zip" \
+		--fuel-prices data/fuel-prices-for-be-assessment.csv \
+		--out-dir data
 
 run: ## [safe] Start the development server with DEBUG on
 	DEBUG=True $(BIN)/python manage.py runserver

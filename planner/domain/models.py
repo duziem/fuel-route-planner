@@ -38,6 +38,15 @@ class Coordinate:
 
 
 @dataclass(frozen=True, slots=True)
+class Place:
+    """A named US place resolved offline: display name, state code and location."""
+
+    name: str
+    state: str
+    location: Coordinate
+
+
+@dataclass(frozen=True, slots=True)
 class Station:
     id: int
     name: str

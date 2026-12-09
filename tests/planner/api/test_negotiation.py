@@ -1,3 +1,4 @@
+import pytest
 from django.test import Client
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.request import Request
@@ -25,6 +26,7 @@ def test_an_unacceptable_header_gets_the_first_renderer_instead_of_406() -> None
     assert _select("text/html") == "application/json"
 
 
+@pytest.mark.django_db
 def test_an_unknown_format_parameter_is_ignored_instead_of_404(client: Client) -> None:
     response = client.get("/healthz?format=yaml")
     assert response.status_code == 503

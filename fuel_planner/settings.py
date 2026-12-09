@@ -7,6 +7,8 @@ from django.core.management.utils import get_random_secret_key
 from django.utils.csp import CSP
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Committed reference data: the fuel price list, US places and the US boundary.
+DATA_DIR = BASE_DIR / "data"
 
 env = environ.Env()
 

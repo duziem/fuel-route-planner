@@ -1,0 +1,9 @@
+name,state,lat,lng,rank,source
+Chicago,IL,41.837,-87.6847,589000000,census
+Springfield,IL,39.7911,-89.6446,170000000,census
+Springfield,IL,36.5,-91.0,1000,census
+St. Louis,MO,38.6358,-90.2451,160000000,census
+New York,NY,40.6635,-73.9387,778000000,census
+"Lynchburg, Moore County",TN,35.28,-86.37,1500000000,census
+Brooklyn,NY,40.65,-73.95,2736074,geonames
+Hamlet,IN,41.38,-86.6,0,geonames

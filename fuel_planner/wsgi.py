@@ -1,3 +1,4 @@
+import logging
 import os
 
 from django.core.checks import run_checks
@@ -17,4 +18,18 @@ _errors = [
 if _errors:
     raise ImproperlyConfigured(
         " ".join(f"{message.msg} {message.hint or ''}".strip() for message in _errors)
+    )
+
+# Imported once Django is set up; the composition root imports the ORM models.
+from planner.application.errors import ServiceNotReadyError  # noqa: E402
+from planner.composition import station_index_source  # noqa: E402
+
+# Build the station index before the first request. Without data the server still starts and
+# answers 503 until data is loaded.
+try:
+    station_index_source().get()
+except ServiceNotReadyError:
+    logging.getLogger(__name__).warning(
+        "event=station_index_not_ready hint=%r",
+        "run `make load-data`; requests answer 503 until then",
     )

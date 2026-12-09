@@ -63,3 +63,35 @@ def test_ring_needs_three_points() -> None:
 
 def test_empty_boundary_contains_nothing() -> None:
     assert Boundary([]).contains(at(0.0, 0.0)) is False
+
+
+@pytest.mark.parametrize(
+    ("point", "inside"),
+    [
+        (at(10.4, 5.0), True),
+        (at(10.6, 5.0), False),
+        (at(5.0, -0.4), True),
+        (at(5.0, 4.4), True),
+        (at(5.0, 4.6), False),
+        # Beyond a corner the distance is to the vertex, not to the edge's extended line.
+        (at(10.3, 10.3), True),
+        (at(10.4, 10.4), False),
+        (at(-0.3, 10.3), True),
+    ],
+)
+def test_edge_tolerance_counts_points_near_an_edge_as_inside(
+    point: Coordinate, inside: bool
+) -> None:
+    region = Boundary([[SQUARE, HOLE]], edge_tolerance=0.5)
+    assert region.contains(point) is inside
+
+
+def test_edge_tolerance_reaches_past_the_bounding_box() -> None:
+    region = Boundary([[ISLAND]], edge_tolerance=0.5)
+    assert region.contains(at(22.4, 21.0)) is True
+    assert region.contains(at(19.7, 19.7)) is True
+
+
+def test_edge_tolerance_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="edge_tolerance must be"):
+        Boundary([[SQUARE]], edge_tolerance=0.0)

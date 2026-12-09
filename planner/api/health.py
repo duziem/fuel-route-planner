@@ -5,6 +5,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from planner.api.exceptions import error_response
+from planner.application.errors import ServiceNotReadyError
+from planner.composition import station_index_source
 
 
 class HealthView(APIView):
@@ -15,8 +17,16 @@ class HealthView(APIView):
 
     @extend_schema(exclude=True)
     def get(self, request: Request) -> Response:
-        return error_response(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "service_not_ready",
-            "Station data is not loaded.",
-        )
+        # Building the index here lets a load balancer gate traffic on a warm process.
+        try:
+            dataset = station_index_source().get()
+        except ServiceNotReadyError as error:
+            return error_response(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "service_not_ready", str(error)
+            )
+        body = {
+            "status": "ok",
+            "stations": dataset.station_count,
+            "dataset_checksum": dataset.checksum,
+        }
+        return Response(body, headers={"Cache-Control": "no-store"})

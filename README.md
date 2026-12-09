@@ -10,6 +10,7 @@ Requires Python 3.14 and `make`.
 ```sh
 make setup              # create .venv and install the locked dependencies
 cp .env.example .env    # local settings; routes with the public OSRM demo server, no key needed
+make load-data          # create the SQLite tables and load stations and places (~1 s)
 make run                # development server on http://127.0.0.1:8000 (DEBUG on)
 make test-all           # lint, import-layer contracts, type check, tests with coverage
 ```
@@ -44,11 +45,20 @@ multiply by the worker count (gunicorn logs a warning at startup).
 
 | Path | Purpose |
 |---|---|
-| `GET /healthz` | Readiness probe (no auth). |
+| `GET /healthz` | Readiness probe (no auth): 200 with the station count and dataset checksum once data is loaded, 503 before. |
+
+## Reference data
+
+`data/` holds the provided price list and the files built from public sources by
+`make build-places` (`scripts/build_places.py`): `us_places.csv` (US places for offline
+geocoding), `us_boundary.geojson` (the 50 states and DC) and the hand-curated
+`place_overrides.csv` and `station_overrides.csv`. `make load-data` loads them; running servers pick up new data on restart.
 
 ## Attribution
 
-- Place names: [GeoNames](https://www.geonames.org/), licensed under
+- Place names and town centres: [GeoNames](https://www.geonames.org/), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Places and state boundaries: US Census Bureau Gazetteer and cartographic boundary files
+  (public domain).
 - Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 - Routing and geocoding by [openrouteservice](https://openrouteservice.org/) (HeiGIT).
