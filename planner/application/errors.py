@@ -1,5 +1,27 @@
 """Failures of the application layer that are not domain rules."""
 
+from planner.domain.errors import Endpoint
+
+_OFFLINE_FORMS = "Use 'City, ST' or 'lat,lng'."
+
+
+class InvalidLocationError(Exception):
+    """A location is malformed: coordinates out of range or given in the wrong order."""
+
+    def __init__(self, end: Endpoint, message: str) -> None:
+        self.end = end
+        super().__init__(message)
+
+
+class UnsupportedLocationFormatError(Exception):
+    """Free text that needs the fallback geocoder, which is not configured."""
+
+    def __init__(self, end: Endpoint) -> None:
+        self.end = end
+        super().__init__(
+            f"The {end} cannot be understood without an address search. {_OFFLINE_FORMS}"
+        )
+
 
 class ServiceNotReadyError(Exception):
     """Reference data is not available yet (not loaded, or the database is unreachable)."""
@@ -38,4 +60,4 @@ class GeocoderUnavailableError(Exception):
     """The fallback geocoder failed; offline forms of input still work."""
 
     def __init__(self) -> None:
-        super().__init__("The address search is unavailable. Use 'City, ST' or 'lat,lng' instead.")
+        super().__init__(f"The address search is unavailable. {_OFFLINE_FORMS}")

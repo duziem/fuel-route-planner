@@ -91,25 +91,49 @@ def test_caches_default_to_separate_local_memory_stores(load_settings: LoadSetti
     assert caches["default"]["BACKEND"] == locmem
     assert caches["default"]["OPTIONS"]["MAX_ENTRIES"] == 1000
     assert caches["counters"]["BACKEND"] == locmem
-    assert caches["default"]["LOCATION"] != caches["counters"]["LOCATION"]
+    assert caches["throttles"]["BACKEND"] == locmem
+    assert caches["throttles"]["OPTIONS"]["MAX_ENTRIES"] == 10000
+    locations = {caches[alias]["LOCATION"] for alias in ("default", "counters", "throttles")}
+    assert len(locations) == 3
 
 
 @pytest.mark.parametrize(
-    ("url", "plans", "counters"),
+    ("url", "plans", "counters", "throttles"),
     [
-        ("redis://cache:6379/0", "redis://cache:6379/0", "redis://cache:6379/1"),
-        ("redis://cache:6379", "redis://cache:6379/0", "redis://cache:6379/1"),
-        ("rediss://:pw@cache:6380/4", "rediss://:pw@cache:6380/4", "rediss://:pw@cache:6380/5"),
-        ("redis://cache:6379/2#x", "redis://cache:6379/2", "redis://cache:6379/3"),
+        (
+            "redis://cache:6379/0",
+            "redis://cache:6379/0",
+            "redis://cache:6379/1",
+            "redis://cache:6379/2",
+        ),
+        (
+            "redis://cache:6379",
+            "redis://cache:6379/0",
+            "redis://cache:6379/1",
+            "redis://cache:6379/2",
+        ),
+        (
+            "rediss://:pw@cache:6380/4",
+            "rediss://:pw@cache:6380/4",
+            "rediss://:pw@cache:6380/5",
+            "rediss://:pw@cache:6380/6",
+        ),
+        (
+            "redis://cache:6379/2#x",
+            "redis://cache:6379/2",
+            "redis://cache:6379/3",
+            "redis://cache:6379/4",
+        ),
     ],
 )
-def test_redis_url_switches_both_caches_to_separate_redis_databases(
-    load_settings: LoadSettings, url: str, plans: str, counters: str
+def test_redis_url_switches_every_cache_to_separate_redis_databases(
+    load_settings: LoadSettings, url: str, plans: str, counters: str, throttles: str
 ) -> None:
     caches = load_settings(SECRET_KEY=STRONG_KEY, REDIS_URL=url)["CACHES"]
     assert caches["default"]["LOCATION"] == plans
     assert caches["counters"]["LOCATION"] == counters
-    for alias in ("default", "counters"):
+    assert caches["throttles"]["LOCATION"] == throttles
+    for alias in ("default", "counters", "throttles"):
         assert caches[alias]["BACKEND"] == "django_redis.cache.RedisCache"
         assert caches[alias]["OPTIONS"]["SERIALIZER"] == (
             "django_redis.serializers.json.JSONSerializer"
@@ -124,6 +148,8 @@ def test_redis_url_switches_both_caches_to_separate_redis_databases(
         "redis://cache:6379/\u00b3",
         "redis://cache:6379/0?db=5",
         "redis://cache:6379/0?d%62=5",
+        "redis://cache:6379/14",
+        "redis://cache:6379/15",
     ],
 )
 def test_unsupported_redis_url_is_rejected(load_settings: LoadSettings, url: str) -> None:
@@ -331,3 +357,48 @@ def test_a_malformed_ors_key_is_rejected_without_echoing_it(
     with pytest.raises(ImproperlyConfigured, match="ORS_API_KEY") as raised:
         load_settings(SECRET_KEY=STRONG_KEY, ORS_API_KEY=key)
     assert "def" not in str(raised.value)
+
+
+def test_planning_and_api_defaults(load_settings: LoadSettings) -> None:
+    settings = load_settings(SECRET_KEY=STRONG_KEY)
+    assert settings["CORRIDOR_MILES"] == 5.0
+    assert settings["API_KEYS"] == []
+    assert settings["ROUTE_PLAN_THROTTLE_RATE"] == "30/min"
+    assert (
+        settings["REST_FRAMEWORK"]["EXCEPTION_HANDLER"] == "planner.api.exceptions.handle_exception"
+    )
+
+
+def test_planning_and_api_settings_are_env_driven(load_settings: LoadSettings) -> None:
+    settings = load_settings(
+        SECRET_KEY=STRONG_KEY,
+        CORRIDOR_MILES="2.5",
+        API_KEYS=" key-one-0123456789abcdef , ,key-two-0123456789abcdef ",
+        ROUTE_PLAN_THROTTLE_RATE=" 100/hour ",
+    )
+    assert settings["CORRIDOR_MILES"] == 2.5
+    assert settings["API_KEYS"] == ["key-one-0123456789abcdef", "key-two-0123456789abcdef"]
+    assert settings["ROUTE_PLAN_THROTTLE_RATE"] == "100/hour"
+
+
+@pytest.mark.parametrize("value", ["0.4", "10.5", "0"])
+def test_out_of_range_corridor_is_rejected(load_settings: LoadSettings, value: str) -> None:
+    with pytest.raises(ImproperlyConfigured, match="CORRIDOR_MILES"):
+        load_settings(SECRET_KEY=STRONG_KEY, CORRIDOR_MILES=value)
+
+
+@pytest.mark.parametrize(
+    "key", ["too-short", "key with a space in it 0123", "k\u00e9y-0123456789abcdef"]
+)
+def test_weak_or_malformed_api_keys_are_rejected_without_echoing_them(
+    load_settings: LoadSettings, key: str
+) -> None:
+    with pytest.raises(ImproperlyConfigured, match="API_KEYS") as caught:
+        load_settings(SECRET_KEY=STRONG_KEY, API_KEYS=key)
+    assert key not in str(caught.value)
+
+
+@pytest.mark.parametrize("rate", ["30", "0/min", "30/fortnight", "abc/min", "-1/min", "30/ min"])
+def test_malformed_throttle_rates_are_rejected(load_settings: LoadSettings, rate: str) -> None:
+    with pytest.raises(ImproperlyConfigured, match="ROUTE_PLAN_THROTTLE_RATE"):
+        load_settings(SECRET_KEY=STRONG_KEY, ROUTE_PLAN_THROTTLE_RATE=rate)

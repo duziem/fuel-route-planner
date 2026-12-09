@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -84,19 +85,22 @@ if urlsplit(_database_url).scheme not in environ.Env.DB_SCHEMES:
     raise ImproperlyConfigured("DATABASE_URL is not a supported database URL.")
 DATABASES = {"default": environ.Env.db_url_config(_database_url)}
 
-# Counters get their own store so culling or clearing plan entries never touches a quota counter.
-# On Redis both databases still share one memory limit; see .env.example for the eviction policy.
+# Counters get their own store so culling or clearing plan entries never touches a quota counter,
+# and client throttle history gets a third, so many clients can never cull a quota counter.
+# On Redis the databases still share one memory limit; see .env.example for the eviction policy.
 REDIS_URL = env.str("REDIS_URL", default="").strip()
+# Redis has databases 0-15 by default and the next two are used too, so the base stops at 13.
+_HIGHEST_BASE_REDIS_DB = 13
 if REDIS_URL:
     _redis = urlsplit(REDIS_URL)
     _db = _redis.path.strip("/") or "0"
-    # redis-py lets a ?db= parameter override the path, which would merge the two databases.
+    # redis-py lets a ?db= parameter override the path, which would merge the databases.
     if (
         _redis.scheme not in {"redis", "rediss"}
-        or not (_db.isascii() and _db.isdigit())
+        or not (_db.isascii() and _db.isdigit() and int(_db) <= _HIGHEST_BASE_REDIS_DB)
         or "db" in parse_qs(_redis.query)
     ):
-        raise ImproperlyConfigured("REDIS_URL must look like redis[s]://host:port/<db number>.")
+        raise ImproperlyConfigured("REDIS_URL must look like redis[s]://host:port/<db 0-13>.")
     _redis_options = {
         "SERIALIZER": "django_redis.serializers.json.JSONSerializer",
         "SOCKET_CONNECT_TIMEOUT": 2,
@@ -113,6 +117,11 @@ if REDIS_URL:
             "LOCATION": _redis._replace(path=f"/{int(_db) + 1}", fragment="").geturl(),
             "OPTIONS": _redis_options,
         },
+        "throttles": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": _redis._replace(path=f"/{int(_db) + 2}", fragment="").geturl(),
+            "OPTIONS": _redis_options,
+        },
     }
 else:
     CACHES = {
@@ -127,6 +136,12 @@ else:
             # Upstream budgets create up to ~17,300 keys a day; culling drops the least recently
             # used third, so this keeps a whole day of keys out of its reach.
             "OPTIONS": {"MAX_ENTRIES": 30000},
+        },
+        "throttles": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "throttles",
+            # One entry per client seen in the last throttle window.
+            "OPTIONS": {"MAX_ENTRIES": 10000},
         },
     }
 
@@ -181,6 +196,7 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
     "UNAUTHENTICATED_TOKEN": None,
     "DEFAULT_METADATA_CLASS": None,
+    "EXCEPTION_HANDLER": "planner.api.exceptions.handle_exception",
     "NUM_PROXIES": NUM_PROXIES,
 }
 
@@ -291,3 +307,24 @@ GEOCODE_BUDGET_PER_MINUTE = _bounded(
 GEOCODE_BUDGET_PER_DAY = _bounded(
     "GEOCODE_BUDGET_PER_DAY", env.int("GEOCODE_BUDGET_PER_DAY", default=900), 1, _MAX_BUDGET
 )
+
+# Route planning: how far from the route (miles) a station may be and still count as on it.
+CORRIDOR_MILES = _bounded("CORRIDOR_MILES", env.float("CORRIDOR_MILES", default=5.0), 0.5, 10.0)
+
+# Client access. With no keys the API is open and X-API-Key is ignored.
+_MIN_API_KEY_LENGTH = 16
+API_KEYS = [key.strip() for key in env.list("API_KEYS", default=[]) if key.strip()]
+if not all(
+    len(key) >= _MIN_API_KEY_LENGTH and all("!" <= character <= "~" for character in key)
+    for key in API_KEYS
+):
+    raise ImproperlyConfigured(
+        f"API_KEYS must be comma-separated keys of at least {_MIN_API_KEY_LENGTH} visible ASCII "
+        "characters."
+    )
+# Requests per client (per API key, else per IP), in Django REST framework's rate format.
+ROUTE_PLAN_THROTTLE_RATE = env.str("ROUTE_PLAN_THROTTLE_RATE", default="30/min").strip()
+if not re.fullmatch(r"[1-9][0-9]{0,8}/(s|sec|m|min|h|hour|d|day)", ROUTE_PLAN_THROTTLE_RATE):
+    raise ImproperlyConfigured(
+        "ROUTE_PLAN_THROTTLE_RATE must look like 30/min (a number, then s, min, hour or day)."
+    )

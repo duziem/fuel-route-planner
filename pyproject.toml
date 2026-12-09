@@ -104,8 +104,6 @@ type = "forbidden"
 source_modules = ["planner.api"]
 forbidden_modules = ["planner.infrastructure"]
 ignore_imports = ["planner.composition -> planner.infrastructure.**"]
-# The composition root gains its infrastructure imports when the use case is wired up.
-unmatched_ignore_imports_alerting = "warn"
 
 [[tool.importlinter.contracts]]
 name = "Infrastructure never depends on the API or the composition root"
@@ -137,7 +135,7 @@ disallow_subclassing_any = true
 no_implicit_reexport = true
 
 [[tool.mypy.overrides]]
-module = ["environ", "django_redis.*"]
+module = ["environ", "django_redis.*", "jsonschema"]
 ignore_missing_imports = true
 
 [tool.django-stubs]

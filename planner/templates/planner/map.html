@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel plan: {{ plan.start.label }} to {{ plan.finish.label }}</title>
+<link rel="stylesheet" href="{{ leaflet.css }}" integrity="{{ leaflet.css_integrity }}" crossorigin="anonymous">
+<style nonce="{{ csp_nonce }}">
+  html, body { height: 100%; margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #1f2328; }
+  aside { position: absolute; inset: 0 auto 0 0; width: 22rem; overflow-y: auto; padding: 1rem;
+          box-sizing: border-box; border-right: 1px solid #d0d7de; }
+  #map { position: absolute; inset: 0 0 0 22rem; }
+  h1 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  ol { padding-left: 1.25rem; }
+  li { margin-bottom: .5rem; }
+  .total { font-size: 1.25rem; font-weight: 600; }
+  .note { color: #59636e; font-size: .85rem; }
+  @media (max-width: 40rem) {
+    aside { inset: auto 0 0 0; width: auto; height: 40%; border-right: 0; border-top: 1px solid #d0d7de; }
+    #map { inset: 0 0 40% 0; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>{{ plan.start.label }} to {{ plan.finish.label }}</h1>
+  <p>{{ plan.route.distance_miles }} mi, about {{ plan.route.duration_hours }} h of driving</p>
+  <p class="total">Fuel: ${{ plan.summary.total_fuel_cost }}</p>
+  <p>{{ plan.summary.total_gallons_purchased }} gal bought at {{ plan.summary.stops }} stop{{ plan.summary.stops|pluralize }}, starting with a full tank.</p>
+  <ol>
+    {% for stop in plan.fuel_stops %}
+    <li><strong>{{ stop.name }}</strong>, {{ stop.city }}, {{ stop.state }}<br>
+      Mile {{ stop.route_mile }}: {{ stop.gallons }} gal at ${{ stop.price_per_gallon }} = ${{ stop.cost }}</li>
+    {% empty %}
+    <li>No stop needed: a full tank covers the trip.</li>
+    {% endfor %}
+  </ol>
+  <p class="note">500-mile range at 10 mpg. Stations are placed at their town centre and the
+    detour to them is not charged.</p>
+</aside>
+<div id="map" role="region" aria-label="Route map"></div>
+{{ plan.geojson|json_script:"plan-geojson" }}
+<script src="{{ leaflet.js }}" integrity="{{ leaflet.js_integrity }}" crossorigin="anonymous"></script>
+<script nonce="{{ csp_nonce }}">
+(function () {
+  "use strict";
+  var data = JSON.parse(document.getElementById("plan-geojson").textContent);
+  var colours = { start: "#1a7f37", finish: "#cf222e", fuel_stop: "#bf8700" };
+
+  // Popups are built from text nodes, never HTML, so station names cannot inject markup.
+  function popup(p) {
+    var lines = p.kind === "fuel_stop"
+      ? [p.sequence + ". " + p.name, p.city + ", " + p.state, "Mile " + p.route_mile,
+         p.gallons + " gal at $" + p.price_per_gallon + " = $" + p.cost]
+      : [(p.kind === "start" ? "Start: " : "Finish: ") + p.label];
+    var box = document.createElement("div");
+    lines.forEach(function (text) {
+      var line = document.createElement("div");
+      line.textContent = text;
+      box.appendChild(line);
+    });
+    return box;
+  }
+
+  var map = L.map("map");
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  var layer = L.geoJSON(data, {
+    style: function (feature) {
+      return feature.geometry.type === "LineString" ? { color: "#0969da", weight: 4 } : {};
+    },
+    pointToLayer: function (feature, latlng) {
+      var kind = feature.properties.kind;
+      return L.circleMarker(latlng, {
+        radius: kind === "fuel_stop" ? 7 : 9, color: colours[kind], weight: 2, fillOpacity: 0.85
+      });
+    },
+    onEachFeature: function (feature, featureLayer) {
+      if (feature.geometry.type === "Point") {
+        featureLayer.bindPopup(popup(feature.properties));
+      }
+    }
+  }).addTo(map);
+  map.fitBounds(layer.getBounds(), { padding: [24, 24] });
+})();
+</script>
+</body>
+</html>

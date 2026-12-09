@@ -17,6 +17,9 @@ _PROCESS_WIDE = (
     composition.geocode_cache,
     composition.directions_budget,
     composition.geocode_budget,
+    composition.usa_boundary,
+    composition.location_resolver,
+    composition.plan_route,
 )
 
 

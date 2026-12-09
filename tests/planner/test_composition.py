@@ -10,6 +10,7 @@ from responses import matchers
 from planner import composition
 from planner.application.deadline import Deadline
 from planner.application.errors import UpstreamUnavailableError
+from planner.application.plan_route import PlanSettings
 from planner.application.ports import PlanKey, RoutingProfile
 from planner.domain.errors import RouteNotFoundError
 from planner.domain.models import Coordinate, Place
@@ -135,3 +136,22 @@ def test_geocode_cache_entries_depend_on_the_confidence_threshold() -> None:
     composition.geocode_cache.cache_clear()
     with override_settings(GEOCODE_MIN_CONFIDENCE=0.9):
         assert composition.geocode_cache().get("Chicago", None) is None
+
+
+def test_the_usa_outline_is_loaded_once_from_the_data_directory() -> None:
+    usa = composition.usa_boundary()
+    assert usa is composition.usa_boundary()
+    assert usa.contains(Coordinate(41.8781, -87.6298))
+    assert not usa.contains(Coordinate(43.6532, -79.3832))
+
+
+@override_settings(CORRIDOR_MILES=2.5)
+def test_the_use_case_is_wired_with_the_process_wide_adapters() -> None:
+    use_case = composition.plan_route()
+    assert use_case is composition.plan_route()
+    assert use_case.settings == PlanSettings(corridor_miles=2.5)
+    assert use_case.provider is composition.routing_provider()
+    assert use_case.stations is composition.station_index_source()
+    assert use_case.plan_cache is composition.plan_cache()
+    assert use_case.directions_budget is composition.directions_budget()
+    assert use_case.resolver is composition.location_resolver()

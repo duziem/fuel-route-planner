@@ -3,6 +3,7 @@ pytest==9.2.0
 pytest-django==4.14.0
 pytest-cov==7.1.0
 hypothesis==6.170.33
+jsonschema==4.26.0
 responses==0.26.3
 ruff==0.17.6
 import-linter==2.17

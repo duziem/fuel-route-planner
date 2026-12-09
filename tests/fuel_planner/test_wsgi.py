@@ -8,6 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import override_settings
 from pytest_django import DjangoAssertNumQueries
 
+from planner import composition
 from planner.composition import station_index_source
 from planner.infrastructure.data_loading.loader import ReferenceFiles, load_reference_data
 
@@ -54,3 +55,9 @@ def test_startup_without_station_data_still_serves(capsys: pytest.CaptureFixture
     assert "level=WARNING logger=fuel_planner.wsgi event=station_index_not_ready" in (
         capsys.readouterr().err
     )
+
+
+def test_startup_loads_the_usa_outline() -> None:
+    composition.usa_boundary.cache_clear()
+    start()
+    assert composition.usa_boundary.cache_info().currsize == 1

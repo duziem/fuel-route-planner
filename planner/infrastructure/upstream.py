@@ -12,8 +12,10 @@ import math
 import random
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from concurrent import futures
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import NoReturn, Protocol
 from urllib.parse import urlsplit
@@ -46,6 +48,25 @@ _MIN_RETRY_WINDOW_SECONDS = 1.0
 _HTTP_SUCCESS = range(200, 300)
 _REJECTED = frozenset({401, 403})
 _RATE_LIMITED = 429
+
+
+@dataclass
+class AttemptCount:
+    count: int = 0
+
+
+_attempts: ContextVar[AttemptCount | None] = ContextVar("upstream_attempts", default=None)
+
+
+@contextmanager
+def counting_attempts() -> Iterator[AttemptCount]:
+    """Counts the HTTP attempts, retries included, that this thread makes inside the block."""
+    attempts = AttemptCount()
+    token = _attempts.set(attempts)
+    try:
+        yield attempts
+    finally:
+        _attempts.reset(token)
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +164,8 @@ class UpstreamClient:
         remaining = deadline.remaining()
         if remaining <= 0:
             raise UpstreamTimeoutError(self.service)
+        if attempts := _attempts.get():
+            attempts.count += 1
         timeout = (min(CONNECT_TIMEOUT_SECONDS, remaining), min(READ_TIMEOUT_SECONDS, remaining))
         outcome: futures.Future[UpstreamResponse] = futures.Future()
         stop = threading.Event()

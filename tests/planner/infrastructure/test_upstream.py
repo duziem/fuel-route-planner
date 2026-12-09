@@ -1,4 +1,5 @@
 import logging
+import threading
 import time
 from itertools import repeat
 
@@ -17,6 +18,7 @@ from planner.infrastructure.upstream import (
     UpstreamClient,
     UpstreamRequest,
     UpstreamResponse,
+    counting_attempts,
     fail_for_status,
     parse_json,
 )
@@ -272,3 +274,34 @@ def test_rate_limiting_makes_the_service_unavailable_with_the_hint() -> None:
 def test_any_other_status_is_an_upstream_error(status: int) -> None:
     with pytest.raises(UpstreamError):
         fail_for_status("test", REQUEST, UpstreamResponse(status, b"", None))
+
+
+def test_attempts_are_counted_for_the_current_request() -> None:
+    transport = FakeTransport(
+        json_response("", status=503),
+        json_response("{}"),
+        TransportError("refused", timed_out=False, retryable=False),
+    )
+    with counting_attempts() as attempts:
+        client(transport).send(REQUEST, Deadline(5))
+        with pytest.raises(UpstreamError):
+            client(transport).send(REQUEST, Deadline(5))
+    assert attempts.count == 3
+
+
+def test_attempts_outside_a_count_are_not_recorded() -> None:
+    client(FakeTransport(json_response("{}"))).send(REQUEST, Deadline(5))
+    with counting_attempts() as attempts:
+        pass
+    assert attempts.count == 0
+
+
+def test_counts_do_not_leak_between_threads() -> None:
+    def other_request() -> None:
+        client(FakeTransport(json_response("{}"))).send(REQUEST, Deadline(5))
+
+    with counting_attempts() as attempts:
+        worker = threading.Thread(target=other_request)
+        worker.start()
+        worker.join()
+    assert attempts.count == 0

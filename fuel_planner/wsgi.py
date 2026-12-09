@@ -22,7 +22,10 @@ if _errors:
 
 # Imported once Django is set up; the composition root imports the ORM models.
 from planner.application.errors import ServiceNotReadyError  # noqa: E402
-from planner.composition import station_index_source  # noqa: E402
+from planner.composition import station_index_source, usa_boundary  # noqa: E402
+
+# Read the USA outline (~0.1 s) now rather than on the first request.
+usa_boundary()
 
 # Build the station index before the first request. Without data the server still starts and
 # answers 503 until data is loaded.

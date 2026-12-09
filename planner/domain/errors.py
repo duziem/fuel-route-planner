@@ -20,10 +20,18 @@ class DegenerateRouteError(DomainError):
 
 
 class SameLocationError(DomainError):
-    """The route has no length: both ends sit on the same road point."""
+    """The start and the finish are the same place: too close together, or the route has no
+    length because both ends sit on the same road point."""
 
-    def __init__(self) -> None:
-        super().__init__("The route has zero length.")
+    def __init__(self, message: str = "The route has zero length.") -> None:
+        super().__init__(message)
+
+
+class EndsTooCloseError(SameLocationError):
+    """The start and the finish resolve to points closer than `miles` apart."""
+
+    def __init__(self, miles: float) -> None:
+        super().__init__(f"The start and the finish are less than {miles} mi apart.")
 
 
 class NoFeasiblePlanError(DomainError):
@@ -71,10 +79,23 @@ class LocationNotRoutableError(DomainError):
 
 
 class LocationNotFoundError(DomainError):
-    """No US place matches the typed location."""
+    """No US place matches the typed location; `end` is None until the caller knows which
+    end was looked up."""
 
-    def __init__(self) -> None:
+    def __init__(self, end: Endpoint | None = None) -> None:
+        self.end = end
         super().__init__("No US location matches the query.")
+
+
+class LocationOutsideUsaError(DomainError):
+    """A location lies outside the 50 states and DC."""
+
+    def __init__(self, end: Endpoint) -> None:
+        self.end = end
+        super().__init__(
+            f"The {end} is outside the 50 US states and DC. Points on lakes, bays or coastal "
+            "water count as outside."
+        )
 
 
 class OutOfRangeError(ValueError):
